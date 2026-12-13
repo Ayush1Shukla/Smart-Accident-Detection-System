@@ -1,0 +1,70 @@
+# Sanitized copy of the Python file you uploaded.
+# The runnable, environment-variable-based version is Python/telegram_alert.py.
+
+import serial
+import requests
+import time
+
+BOT_TOKEN = "SET_IN_ENV_FILE"
+CHAT_ID = "SET_IN_ENV_FILE"
+
+ser = serial.Serial('COM16', 9600, timeout=1)
+
+last_sent = 0
+
+# 🌍 Get location using IP
+def get_location():
+    try:
+        res = requests.get("http://ip-api.com/json").json()
+        lat = res.get("lat")
+        lon = res.get("lon")
+
+        return lat, lon
+    except:
+        return None, None
+
+def send_msg(text):
+    url = f"https://api.telegram.org/botYOUR_TOKEN/sendMessage"
+    requests.post(url, data={
+        "chat_id": "5822098484",
+        "text": text
+    })
+
+print("Listening...")
+
+while True:
+    try:
+        line = ser.readline().decode(errors='ignore').strip()
+
+        if not line:
+            continue
+
+        print("Received:", line)
+
+        # 🚨 ACCIDENT DETECTED
+        if "ACCIDENT" in line:
+            if time.time() - last_sent > 15:
+
+                print("Fetching location from IP...")
+
+                lat, lon = get_location()
+
+                if lat and lon:
+                    msg = f"""🚨 ACCIDENT DETECTED!
+
+📍 Approx Location (IP-based):
+Lat: {lat}
+Lng: {lon}
+
+🗺️ https://maps.google.com/?q={lat},{lon}
+"""
+                else:
+                    msg = "🚨 ACCIDENT DETECTED!\nLocation unavailable"
+
+                send_msg(msg)
+                print("Telegram Sent!")
+
+                last_sent = time.time()
+
+    except Exception as e:
+        print("Error:", e)
